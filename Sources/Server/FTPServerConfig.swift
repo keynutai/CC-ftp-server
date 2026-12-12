@@ -6,7 +6,7 @@ struct FTPServerConfig: Sendable {
     var rootPath: String
     var allowAnonymous: Bool
     var users: [UserAccount]
-    var welcomeMessage = "CC FTP Server ready."
+    var welcomeMessage = "kFTP ready."
 }
 
 /// 서버에서 UI로 전달되는 이벤트

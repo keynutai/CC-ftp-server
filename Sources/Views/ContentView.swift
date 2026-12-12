@@ -31,7 +31,7 @@ private struct StatusHeader: View {
                     .fill(indicatorColor)
                     .frame(width: 12, height: 12)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("CC FTP Server").font(.headline)
+                    Text("kFTP").font(.headline)
                     Text(state.statusText)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)

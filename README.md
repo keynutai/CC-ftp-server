@@ -1,4 +1,4 @@
-# CC FTP Server
+# kFTP
 
 macOS용 SwiftUI FTP 서버 앱입니다. 외부 라이브러리 없이 Apple Network 프레임워크로 FTP 프로토콜을 직접 구현했습니다.
 
@@ -18,14 +18,14 @@ macOS용 SwiftUI FTP 서버 앱입니다. 외부 라이브러리 없이 Apple Ne
 ```bash
 cd CC-ftp-server
 xcodegen generate
-open CCFTPServer.xcodeproj
+open kFTP.xcodeproj
 ```
 
 명령줄로 빌드하려면:
 
 ```bash
-xcodebuild -project CCFTPServer.xcodeproj -scheme CCFTPServer -configuration Release -derivedDataPath build build
-open build/Build/Products/Release/CCFTPServer.app
+xcodebuild -project kFTP.xcodeproj -scheme kFTP -configuration Release -derivedDataPath build build
+open build/Build/Products/Release/kFTP.app
 ```
 
 ## 참고

@@ -1,11 +1,11 @@
 import SwiftUI
 
 @main
-struct CCFTPServerApp: App {
+struct KFTPApp: App {
     @StateObject private var state = AppState()
 
     var body: some Scene {
-        Window("CC FTP Server", id: "main") {
+        Window("kFTP", id: "main") {
             ContentView()
                 .environmentObject(state)
         }

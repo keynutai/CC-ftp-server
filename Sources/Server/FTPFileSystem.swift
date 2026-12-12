@@ -30,7 +30,14 @@ struct FTPFileSystem {
             }
             parts.append(String(comp))
         }
-        return "/" + parts.joined(separator: "/")
+        return precomposed("/" + parts.joined(separator: "/"))
+    }
+
+    /// macOS 파일 시스템은 한글을 자모 분리형(NFD)으로 돌려준다.
+    /// Windows 등 대부분의 FTP 클라이언트는 조합형(NFC)을 기대하므로 내보내기 전에 변환한다.
+    /// (APFS는 정규화 형식을 구분하지 않으므로 NFC 경로로도 같은 파일을 찾는다.)
+    static func precomposed(_ s: String) -> String {
+        s.precomposedStringWithCanonicalMapping
     }
 
     /// 가상 경로를 실제 URL로 바꾼다. 심볼릭 링크 등으로 공유 폴더 밖을 가리키면 nil.
@@ -64,7 +71,7 @@ struct FTPFileSystem {
             if fm.fileExists(atPath: url.path, isDirectory: &d) { isDir = d.boolValue }
         }
         return Entry(
-            name: url.lastPathComponent,
+            name: Self.precomposed(url.lastPathComponent),
             isDirectory: isDir,
             size: (attrs[.size] as? NSNumber)?.uint64Value ?? 0,
             modified: attrs[.modificationDate] as? Date ?? Date(),

@@ -1,0 +1,10 @@
+// 기본 서명: 임시(ad-hoc) 서명. 인증서가 없어도 빌드된다.
+// 다시 빌드할 때마다 키체인이 비밀번호 사용을 다시 묻는다.
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+DEVELOPMENT_TEAM =
+
+// 내 인증서로 서명하려면 Config/Signing.local.xcconfig 를 만들어 아래처럼 적는다 (git에 올라가지 않음).
+//   CODE_SIGN_IDENTITY = Apple Development
+//   DEVELOPMENT_TEAM = <팀 ID>
+#include? "Signing.local.xcconfig"

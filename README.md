@@ -32,6 +32,13 @@ macOS용 SwiftUI FTP 서버·클라이언트 앱입니다. FTP는 외부 라이�
 
 필요한 것: Xcode 15 이상, [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`). 처음 빌드할 때 Swift Package Manager가 Citadel과 의존 패키지를 받아옵니다.
 
+기본은 임시(ad-hoc) 서명이라 인증서 없이 빌드됩니다. 다만 다시 빌드할 때마다 키체인이 저장된 비밀번호 사용을 다시 묻습니다. 내 Apple Development 인증서로 서명하려면 `Config/Signing.local.xcconfig`를 만들어 다음처럼 적습니다 (git에 올라가지 않음).
+
+```
+CODE_SIGN_IDENTITY = Apple Development
+DEVELOPMENT_TEAM = <팀 ID>
+```
+
 ```bash
 cd CC-ftp-server
 xcodegen generate

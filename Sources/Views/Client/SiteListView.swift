@@ -35,15 +35,18 @@ struct SiteListView: View {
         }
         .overlay {
             if vm.sites.isEmpty {
-                Text("저장된 접속이 없습니다.\n+ 버튼으로 추가하세요.")
+                Text("저장된 접속이 없습니다.\n+ 버튼으로 추가하거나\n가져오기 버튼으로 파일질라\n목록을 가져오세요.")
                     .font(.callout)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
                     .padding()
             }
         }
+        .onDeleteCommand {
+            if let id = vm.selectedSiteID { vm.deleteSites([id]) }
+        }
         .safeAreaInset(edge: .bottom) {
-            HStack(spacing: 4) {
+            HStack(spacing: 6) {
                 Button {
                     draft = SiteDraft(fromCurrent: vm)
                 } label: {
@@ -57,12 +60,21 @@ struct SiteListView: View {
                     Image(systemName: "minus")
                 }
                 .disabled(vm.selectedSiteID == nil)
-                .help("선택한 항목 삭제")
+                .help("선택한 항목 삭제 (Delete 키)")
 
                 Spacer()
+
+                Button {
+                    vm.importFromFileZilla()
+                } label: {
+                    Image(systemName: "square.and.arrow.down")
+                }
+                .help("파일질라에서 내보낸 XML 파일에서 접속 목록 가져오기")
             }
-            .buttonStyle(.borderless)
-            .padding(8)
+            .buttonStyle(SquareIconButtonStyle())
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(.bar)
         }
         .sheet(item: $draft) { draft in
             SiteEditor(draft: draft)
@@ -160,5 +172,22 @@ private struct SiteEditor: View {
         vm.saveSite(site, password: draft.password)
         vm.selectedSiteID = site.id
         dismiss()
+    }
+}
+
+/// 접속 목록 아래의 정사각형 아이콘 버튼
+private struct SquareIconButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 13, weight: .medium))
+            .frame(width: 26, height: 26)
+            .background(
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(Color.secondary.opacity(configuration.isPressed ? 0.3 : 0.15))
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 6))
+            .opacity(isEnabled ? 1 : 0.4)
     }
 }

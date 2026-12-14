@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import UniformTypeIdentifiers
 
 /// 클라이언트 모드 전체 상태: 접속, 접속 목록, 로컬/원격 창, 전송 대기열, 로그
 @MainActor
@@ -156,6 +157,58 @@ final class ClientViewModel: ObservableObject {
         sites.removeAll { ids.contains($0.id) }
         if let selected = selectedSiteID, ids.contains(selected) { selectedSiteID = nil }
         persistSites()
+    }
+
+    /// 파일질라 XML 파일을 골라 접속 목록에 추가한다
+    func importFromFileZilla() {
+        let panel = NSOpenPanel()
+        panel.title = "파일질라 사이트 가져오기"
+        panel.message = "파일질라 사이트 관리자에서 내보낸 XML 파일을 선택하세요."
+        panel.prompt = "가져오기"
+        panel.allowedContentTypes = [.xml]
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        importFileZilla(from: url)
+    }
+
+    func importFileZilla(from url: URL) {
+        let result: FileZillaImporter.Result
+        do {
+            result = try FileZillaImporter.parse(Data(contentsOf: url))
+        } catch {
+            alertMessage = error.localizedDescription
+            return
+        }
+
+        var added = 0
+        var duplicates = 0
+        for imported in result.sites {
+            let site = imported.site
+            let exists = sites.contains {
+                $0.name == site.name && $0.host == site.host && $0.port == site.port && $0.username == site.username
+            }
+            if exists {
+                duplicates += 1
+                continue
+            }
+            saveSite(site, password: imported.password)
+            added += 1
+        }
+
+        var lines = ["파일질라에서 접속 \(added)개를 가져왔습니다."]
+        if duplicates > 0 {
+            lines.append("이미 있는 접속 \(duplicates)개는 건너뛰었습니다.")
+        }
+        if !result.unsupported.isEmpty {
+            let names = result.unsupported.prefix(5).joined(separator: ", ")
+                + (result.unsupported.count > 5 ? " 외 \(result.unsupported.count - 5)개" : "")
+            lines.append("지원하지 않는 프로토콜이라 건너뛴 접속 \(result.unsupported.count)개: \(names)")
+        }
+        if result.encryptedPasswords > 0 {
+            lines.append("마스터 비밀번호로 암호화된 비밀번호 \(result.encryptedPasswords)개는 가져오지 못했습니다. 편집에서 직접 입력하세요.")
+        }
+        appendLog(.info, lines.joined(separator: " "))
+        alertMessage = lines.joined(separator: "\n")
     }
 
     private func loadSites() {

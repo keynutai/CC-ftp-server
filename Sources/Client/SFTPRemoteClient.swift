@@ -33,6 +33,9 @@ actor SFTPRemoteClient: RemoteClient {
             hostKeyValidator: .custom(validator)
         )
         settings.connectTimeout = .seconds(15)
+        // 기본값(AES-GCM 등 최신 알고리즘만)에 aes128-ctr, diffie-hellman-group14, RSA 호스트 키를 더한다.
+        // dropbear나 오래된 서버처럼 AES-GCM을 지원하지 않는 서버도 접속할 수 있다.
+        settings.algorithms = .all
 
         do {
             let client = try await SSHClient.connect(to: settings)
@@ -222,6 +225,16 @@ actor SFTPRemoteClient: RemoteClient {
 
     static func translate(_ error: Error) -> Error {
         if error is RemoteClientError || error is FTPClientError { return error }
+        if let nio = error as? NIOSSHError {
+            switch nio.type {
+            case .keyExchangeNegotiationFailure:
+                return RemoteClientError.message("서버와 함께 쓸 수 있는 암호화 방식이 없습니다. (\(nio))")
+            case .tcpShutdown:
+                return RemoteClientError.message("서버가 연결을 끊었습니다. (\(nio))")
+            default:
+                return RemoteClientError.message("SSH 오류: \(nio)")
+            }
+        }
         if let ssh = error as? SSHClientError {
             switch ssh {
             case .allAuthenticationOptionsFailed:
@@ -245,7 +258,9 @@ actor SFTPRemoteClient: RemoteClient {
         if error is InvalidHostKey {
             return RemoteClientError.message("서버의 호스트 키를 확인할 수 없습니다.")
         }
-        return error
+        // 설명이 없는 오류는 "error 1"처럼만 보이므로 내용을 그대로 보여 준다
+        if error is LocalizedError { return error }
+        return RemoteClientError.message(String(describing: error))
     }
 }
 

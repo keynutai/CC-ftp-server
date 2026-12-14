@@ -1,6 +1,6 @@
 # kFTP
 
-macOS용 SwiftUI FTP 서버 앱입니다. 외부 라이브러리 없이 Apple Network 프레임워크로 FTP 프로토콜을 직접 구현했습니다.
+macOS용 SwiftUI FTP 서버·클라이언트 앱입니다. FTP는 외부 라이브러리 없이 Apple Network 프레임워크로 직접 구현했고, SFTP 클라이언트는 [Citadel](https://github.com/orlandos-nl/Citadel)(SwiftNIO SSH 기반) 라이브러리를 씁니다.
 
 ## 기능
 
@@ -9,8 +9,10 @@ macOS용 SwiftUI FTP 서버 앱입니다. 외부 라이브러리 없이 Apple Ne
 ### 클라이언트 모드
 
 - 접속 목록(사이트 관리자): 저장한 서버를 더블클릭해 접속. 비밀번호는 macOS 키체인에 저장
-- 파일질라 사이트 관리자에서 내보낸 XML 가져오기 (폴더는 풀어서 가져옴, SFTP/FTPS 사이트는 건너뜀)
-- 빠른 접속 막대: 호스트·포트·사용자·비밀번호 (사용자를 비우면 익명 접속)
+- 파일질라 사이트 관리자에서 내보낸 XML 가져오기 (폴더는 풀어서 가져옴, FTP·SFTP 사이트를 가져오고 FTPS 사이트는 건너뜀)
+- FTP와 SFTP 접속 (SFTP는 비밀번호 로그인만 지원, 개인 키 로그인은 미지원)
+- 빠른 접속 막대: 프로토콜·호스트·포트·사용자·비밀번호 (FTP는 사용자를 비우면 익명 접속)
+- SFTP 호스트 키: 처음 접속할 때 저장하고, 다음부터 키가 바뀌면 접속을 막음 (접속 목록 오른쪽 클릭으로 저장된 키 지우기)
 - 내 Mac / 원격 서버 폴더 트리: 화살표로 하위 폴더 펼치기, 더블클릭으로 폴더 이동·파일 전송
 - 업로드·다운로드 대기열과 진행률, 폴더 통째로 전송, 덮어쓰기 확인
 - 새 폴더, 이름 바꾸기, 삭제(원격) / 휴지통으로 이동(로컬)
@@ -28,7 +30,7 @@ macOS용 SwiftUI FTP 서버 앱입니다. 외부 라이브러리 없이 Apple Ne
 
 ## 빌드
 
-필요한 것: Xcode 15 이상, [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
+필요한 것: Xcode 15 이상, [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`). 처음 빌드할 때 Swift Package Manager가 Citadel과 의존 패키지를 받아옵니다.
 
 ```bash
 cd CC-ftp-server

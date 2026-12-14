@@ -8,6 +8,25 @@ struct FTPSite: Identifiable, Codable, Hashable {
     var host: String
     var port: Int
     var username: String
+    var protocolType: RemoteProtocol = .ftp
+
+    var displayAddress: String {
+        let user = username.isEmpty ? "anonymous" : username
+        return "\(protocolType.scheme)://\(user)@\(host):\(String(port))"
+    }
+}
+
+extension FTPSite {
+    // 예전 버전에 저장된 목록(protocolType 없음)도 FTP로 읽는다
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        host = try c.decode(String.self, forKey: .host)
+        port = try c.decode(Int.self, forKey: .port)
+        username = try c.decode(String.self, forKey: .username)
+        protocolType = try c.decodeIfPresent(RemoteProtocol.self, forKey: .protocolType) ?? .ftp
+    }
 }
 
 struct ClientLogEntry: Identifiable, Sendable {

@@ -55,6 +55,12 @@ private struct QuickConnectBar: View {
 
     var body: some View {
         HStack(spacing: 8) {
+            Picker("", selection: $vm.remoteProtocol) {
+                ForEach(RemoteProtocol.allCases) { Text($0.label).tag($0) }
+            }
+            .labelsHidden()
+            .fixedSize()
+            .disabled(vm.connectionState != .disconnected)
             TextField("호스트", text: $vm.host)
                 .frame(minWidth: 140)
             TextField("포트", value: $vm.port, format: .number.grouping(.never))

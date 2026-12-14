@@ -10,10 +10,17 @@ settings:
     SWIFT_VERSION: "5.0"
     MACOSX_DEPLOYMENT_TARGET: "14.0"
 
+packages:
+  Citadel:
+    url: https://github.com/orlandos-nl/Citadel
+    from: 0.12.1
+
 targets:
   kFTP:
     type: application
     platform: macOS
+    dependencies:
+      - package: Citadel
     sources:
       - path: Sources
       - path: Resources

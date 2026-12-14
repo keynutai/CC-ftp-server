@@ -21,6 +21,10 @@ final class ClientViewModel: ObservableObject {
     }
 
     // 빠른 접속 입력값
+    @Published var remoteProtocol: RemoteProtocol = .ftp {
+        // 포트가 이전 방식의 기본값이면 새 방식의 기본값으로 바꿔 준다
+        didSet { if port == oldValue.defaultPort { port = remoteProtocol.defaultPort } }
+    }
     @Published var host = ""
     @Published var port = 21
     @Published var username = ""
@@ -41,7 +45,7 @@ final class ClientViewModel: ObservableObject {
     let local: FilePaneModel
     let remote: FilePaneModel
 
-    private var client: FTPClient?
+    private var client: (any RemoteClient)?
     private var queueTask: Task<Void, Never>?
     private let sitesKey = "client.sites"
     private let maxLogs = 3000
@@ -85,19 +89,37 @@ final class ClientViewModel: ObservableObject {
         let user = username.trimmingCharacters(in: .whitespaces)
         let pass = password
         let port = UInt16(self.port)
-        let newClient = FTPClient { [weak self] kind, text in
+        let proto = remoteProtocol
+        if proto == .sftp && user.isEmpty {
+            alertMessage = "SFTP 접속에는 사용자 이름이 필요합니다."
+            return
+        }
+
+        let logger: FTPClient.Logger = { [weak self] kind, text in
             Task { @MainActor in self?.appendLog(kind, text) }
+        }
+        let newClient: any RemoteClient
+        let connectAction: () async throws -> Void
+        switch proto {
+        case .ftp:
+            let ftp = FTPClient(logger: logger)
+            newClient = ftp
+            connectAction = { try await ftp.connect(host: host, port: port, username: user, password: pass) }
+        case .sftp:
+            let sftp = SFTPRemoteClient(logger: logger)
+            newClient = sftp
+            connectAction = { try await sftp.connect(host: host, port: port, username: user, password: pass) }
         }
         client = newClient
         connectionState = .connecting
 
         Task {
             do {
-                try await newClient.connect(host: host, port: port, username: user, password: pass)
+                try await connectAction()
                 let home = try await newClient.currentDirectory()
                 guard client === newClient else { return }
                 connectionState = .connected
-                connectedLabel = "\(user.isEmpty ? "anonymous" : user)@\(host):\(port)"
+                connectedLabel = "\(proto.scheme)://\(user.isEmpty ? "anonymous" : user)@\(host):\(port)"
                 remote.setAvailable(true)
                 remote.navigate(to: home)
             } catch {
@@ -136,6 +158,7 @@ final class ClientViewModel: ObservableObject {
     // MARK: - 접속 목록
 
     func fill(from site: FTPSite) {
+        remoteProtocol = site.protocolType
         host = site.host
         port = site.port
         username = site.username
@@ -150,6 +173,13 @@ final class ClientViewModel: ObservableObject {
         }
         SitePasswordStore.save(password, for: site.id)
         persistSites()
+    }
+
+    /// SFTP 서버의 저장된 호스트 키를 지운다 (서버 키가 정상적으로 바뀐 경우)
+    func forgetHostKey(for site: FTPSite) {
+        HostKeyStore.forget(host: site.host, port: site.port)
+        appendLog(.info, "\(site.host):\(site.port)의 저장된 호스트 키를 지웠습니다.")
+        alertMessage = "저장된 호스트 키를 지웠습니다. 다음 접속 때 서버의 새 키를 저장합니다."
     }
 
     func deleteSites(_ ids: Set<FTPSite.ID>) {
@@ -185,7 +215,8 @@ final class ClientViewModel: ObservableObject {
         for imported in result.sites {
             let site = imported.site
             let exists = sites.contains {
-                $0.name == site.name && $0.host == site.host && $0.port == site.port && $0.username == site.username
+                $0.name == site.name && $0.host == site.host && $0.port == site.port
+                    && $0.username == site.username && $0.protocolType == site.protocolType
             }
             if exists {
                 duplicates += 1
@@ -334,7 +365,7 @@ final class ClientViewModel: ObservableObject {
         }
     }
 
-    private func download(_ client: FTPClient, remotePath: String, isDirectory: Bool,
+    private func download(_ client: any RemoteClient, remotePath: String, isDirectory: Bool,
                           to localPath: String, id: UUID, done: inout Int64) async throws {
         if isDirectory {
             try FileManager.default.createDirectory(atPath: localPath, withIntermediateDirectories: true)
@@ -353,7 +384,7 @@ final class ClientViewModel: ObservableObject {
         }
     }
 
-    private func upload(_ client: FTPClient, localPath: String, isDirectory: Bool,
+    private func upload(_ client: any RemoteClient, localPath: String, isDirectory: Bool,
                         to remotePath: String, id: UUID, done: inout Int64) async throws {
         if isDirectory {
             try await client.makeDirectoryIfNeeded(remotePath)

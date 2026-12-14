@@ -18,7 +18,7 @@ enum FileZillaImporter {
 
     struct Result {
         var sites: [ImportedSite] = []
-        /// 지원하지 않는 프로토콜이라 건너뛴 사이트 ("이름 (SFTP)")
+        /// 지원하지 않는 프로토콜이라 건너뛴 사이트 ("이름 (FTPS)")
         var unsupported: [String] = []
         /// 마스터 비밀번호로 암호화되어 비밀번호를 읽지 못한 사이트 수
         var encryptedPasswords = 0
@@ -52,18 +52,23 @@ enum FileZillaImporter {
             let name = server["Name", default: ""].trimmingCharacters(in: .whitespacesAndNewlines)
             let displayName = name.isEmpty ? host : name
 
-            // 0: FTP(가능하면 TLS), 6: 암호화 없는 FTP → 가져옴. 그 외(SFTP, FTPS 등)는 건너뜀.
+            // 0: FTP(가능하면 TLS), 6: 암호화 없는 FTP → FTP / 1: SFTP → SFTP. 그 외(FTPS 등)는 건너뜀.
             let protocolCode = Int(server["Protocol", default: "0"].trimmingCharacters(in: .whitespaces)) ?? 0
-            guard protocolCode == 0 || protocolCode == 6 else {
+            let remoteProtocol: RemoteProtocol
+            switch protocolCode {
+            case 0, 6: remoteProtocol = .ftp
+            case 1: remoteProtocol = .sftp
+            default:
                 result.unsupported.append("\(displayName) (\(protocolName(protocolCode)))")
                 continue
             }
 
-            var port = Int(server["Port", default: ""].trimmingCharacters(in: .whitespaces)) ?? 21
-            if !(1...65535).contains(port) { port = 21 }
+            var port = Int(server["Port", default: ""].trimmingCharacters(in: .whitespaces)) ?? remoteProtocol.defaultPort
+            if !(1...65535).contains(port) { port = remoteProtocol.defaultPort }
 
-            // Logontype 0 = 익명
-            let anonymous = server["Logontype", default: "1"].trimmingCharacters(in: .whitespaces) == "0"
+            // Logontype 0 = 익명 (SFTP에는 익명이 없음)
+            let anonymous = remoteProtocol == .ftp
+                && server["Logontype", default: "1"].trimmingCharacters(in: .whitespaces) == "0"
             let username = anonymous ? "" : server["User", default: ""]
             var password = ""
             if !anonymous, let raw = server["Pass"] {
@@ -79,7 +84,8 @@ enum FileZillaImporter {
             }
 
             result.sites.append(ImportedSite(
-                site: FTPSite(name: displayName, host: host, port: port, username: username),
+                site: FTPSite(name: displayName, host: host, port: port, username: username,
+                              protocolType: remoteProtocol),
                 password: password
             ))
         }

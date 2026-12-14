@@ -38,7 +38,6 @@ enum FTPClientError: LocalizedError {
 actor FTPClient {
     typealias Logger = @Sendable (ClientLogEntry.Kind, String) -> Void
     typealias Progress = @Sendable (Int64) -> Void
-
     private let registry = ConnectionRegistry()
     private let logger: Logger
 
@@ -434,22 +433,5 @@ actor FTPClient {
         let p2 = numbers[numbers.count - 1]
         guard (0...255).contains(p1), (0...255).contains(p2) else { return nil }
         return UInt16(p1 * 256 + p2)
-    }
-}
-
-/// 진행률 콜백을 초당 10회 정도로 제한한다
-private struct ProgressThrottle {
-    let callback: FTPClient.Progress
-    var last = Date.distantPast
-
-    init(_ callback: @escaping FTPClient.Progress) {
-        self.callback = callback
-    }
-
-    mutating func report(_ value: Int64) {
-        let now = Date()
-        guard now.timeIntervalSince(last) >= 0.1 else { return }
-        last = now
-        callback(value)
     }
 }

@@ -1,9 +1,18 @@
 import SwiftUI
 import AppKit
 
-/// 앱 전체 상태: 설정 저장, 서버 제어, 로그 수집
+/// 첫 화면에서 고르는 앱 모드
+enum AppMode {
+    case server
+    case client
+}
+
+/// 앱 전체 상태: 모드, 서버 설정 저장, 서버 제어, 로그 수집
 @MainActor
 final class AppState: ObservableObject {
+    /// nil이면 첫 화면(모드 선택)
+    @Published var mode: AppMode?
+
     // 서버 상태
     @Published private(set) var isRunning = false
     @Published private(set) var isStarting = false
@@ -92,6 +101,13 @@ final class AppState: ObservableObject {
     func stop() {
         guard isRunning || isStarting else { return }
         server.stop()
+    }
+
+    /// 서버를 중지하고 첫 화면으로 돌아간다
+    func leaveServerMode() {
+        pendingRestart = false
+        stop()
+        mode = nil
     }
 
     func restart() {

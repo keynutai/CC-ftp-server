@@ -1,0 +1,164 @@
+import SwiftUI
+
+/// 사이드바: 저장된 접속 목록
+struct SiteListView: View {
+    @EnvironmentObject private var vm: ClientViewModel
+    @State private var draft: SiteDraft?
+
+    var body: some View {
+        List(selection: $vm.selectedSiteID) {
+            Section("접속 목록") {
+                ForEach(vm.sites) { site in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(site.name)
+                        Text("\(site.username.isEmpty ? "anonymous" : site.username)@\(site.host):\(String(site.port))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    .tag(site.id)
+                }
+            }
+        }
+        .contextMenu(forSelectionType: FTPSite.ID.self) { ids in
+            if let site = site(ids.first) {
+                Button("접속") { vm.connect(to: site) }
+                Button("편집…") { draft = SiteDraft(site: site, password: SitePasswordStore.load(for: site.id)) }
+                Divider()
+                Button("삭제", role: .destructive) { vm.deleteSites(ids) }
+            }
+        } primaryAction: { ids in
+            if let site = site(ids.first) { vm.connect(to: site) }
+        }
+        .onChange(of: vm.selectedSiteID) { _, id in
+            if let site = site(id) { vm.fill(from: site) }
+        }
+        .overlay {
+            if vm.sites.isEmpty {
+                Text("저장된 접속이 없습니다.\n+ 버튼으로 추가하세요.")
+                    .font(.callout)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.secondary)
+                    .padding()
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            HStack(spacing: 4) {
+                Button {
+                    draft = SiteDraft(fromCurrent: vm)
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .help("현재 입력한 접속 정보로 새 항목 추가")
+
+                Button {
+                    if let id = vm.selectedSiteID { vm.deleteSites([id]) }
+                } label: {
+                    Image(systemName: "minus")
+                }
+                .disabled(vm.selectedSiteID == nil)
+                .help("선택한 항목 삭제")
+
+                Spacer()
+            }
+            .buttonStyle(.borderless)
+            .padding(8)
+        }
+        .sheet(item: $draft) { draft in
+            SiteEditor(draft: draft)
+        }
+    }
+
+    private func site(_ id: FTPSite.ID?) -> FTPSite? {
+        guard let id else { return nil }
+        return vm.sites.first { $0.id == id }
+    }
+}
+
+/// 편집 중인 사이트 값
+struct SiteDraft: Identifiable {
+    let id: UUID
+    var name: String
+    var host: String
+    var port: Int
+    var username: String
+    var password: String
+    let isNew: Bool
+
+    init(site: FTPSite, password: String) {
+        id = site.id
+        name = site.name
+        host = site.host
+        port = site.port
+        username = site.username
+        self.password = password
+        isNew = false
+    }
+
+    @MainActor
+    init(fromCurrent vm: ClientViewModel) {
+        id = UUID()
+        name = vm.host
+        host = vm.host
+        port = vm.port
+        username = vm.username
+        password = vm.password
+        isNew = true
+    }
+}
+
+private struct SiteEditor: View {
+    @EnvironmentObject private var vm: ClientViewModel
+    @Environment(\.dismiss) private var dismiss
+    @State var draft: SiteDraft
+    @State private var error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(draft.isNew ? "접속 추가" : "접속 편집").font(.headline)
+
+            Form {
+                TextField("이름", text: $draft.name, prompt: Text("비우면 호스트 이름"))
+                TextField("호스트", text: $draft.host)
+                TextField("포트", value: $draft.port, format: .number.grouping(.never))
+                TextField("사용자", text: $draft.username, prompt: Text("비우면 익명 접속"))
+                SecureField("비밀번호", text: $draft.password)
+            }
+
+            Text("비밀번호는 macOS 키체인에 저장됩니다.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            if let error {
+                Text(error).font(.callout).foregroundStyle(.red)
+            }
+
+            HStack {
+                Spacer()
+                Button("취소", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("저장") { save() }
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 400)
+    }
+
+    private func save() {
+        let host = draft.host.trimmingCharacters(in: .whitespaces)
+        guard !host.isEmpty else { error = "호스트를 입력하세요."; return }
+        guard (1...65535).contains(draft.port) else { error = "포트는 1~65535 사이여야 합니다."; return }
+        let name = draft.name.trimmingCharacters(in: .whitespaces)
+        let site = FTPSite(
+            id: draft.id,
+            name: name.isEmpty ? host : name,
+            host: host,
+            port: draft.port,
+            username: draft.username.trimmingCharacters(in: .whitespaces)
+        )
+        vm.saveSite(site, password: draft.password)
+        vm.selectedSiteID = site.id
+        dismiss()
+    }
+}
